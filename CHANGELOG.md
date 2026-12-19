@@ -1,5 +1,12 @@
 # Changelog
 
+## 🪵 v0.18.1 — Small logs
+
+- The log file is now emptied whenever it passes 1 MB, so a long session (a TV left on
+  for days) can no longer fill the storage. It was already limited to warnings.
+- The log viewer reads only the end of the file.
+- New "Clear log" button in the log viewer, to free the space an old log already took.
+
 ## 🔳 v0.18.0 — QR codes for sharing
 
 - **Show QR code** in the menu of every server and subscription, so another phone or TV can

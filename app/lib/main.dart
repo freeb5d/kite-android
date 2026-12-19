@@ -968,9 +968,9 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _showLog() async {
-    final log = await Core.log();
+    var log = await Core.log();
     if (!mounted) return;
-    final problems = log
+    var problems = log
         .split('\n')
         .where((l) => RegExp(r'\[(Warning|Error)\]|failed|rejected|timeout|EOF', caseSensitive: false).hasMatch(l))
         .join('\n');
@@ -995,6 +995,17 @@ class _HomePageState extends State<HomePage> {
               TextButton(
                 onPressed: () => setLocal(() => errorsOnly = !errorsOnly),
                 child: Text(errorsOnly ? t('showAllLog') : t('errorsOnly')),
+              ),
+              TextButton(
+                onPressed: () async {
+                  await Core.clearLog();
+                  setLocal(() {
+                    log = '';
+                    problems = '';
+                    errorsOnly = false;
+                  });
+                },
+                child: Text(t('clearLog')),
               ),
               TextButton(
                 onPressed: () async {

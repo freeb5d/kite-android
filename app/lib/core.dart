@@ -60,6 +60,7 @@ class Core {
       await _ch.invokeMethod<int>('ping', {'server': jsonEncode(server), 'mode': mode}) ?? -1;
 
   static Future<String> log() async => await _ch.invokeMethod<String>('log') ?? '';
+  static Future<void> clearLog() async => await _ch.invokeMethod<void>('clearLog');
 
   static Future<Map<String, dynamic>> info() async =>
       Map<String, dynamic>.from(await _ch.invokeMethod<Map>('info') ?? {});

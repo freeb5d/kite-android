@@ -20,6 +20,7 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import androidx.core.app.NotificationCompat
 import java.io.File
+import java.io.RandomAccessFile
 import kitecore.Kitecore
 
 /**
@@ -61,6 +62,29 @@ class KiteVpnService : VpnService() {
         }
 
         fun logFile(ctx: Context) = File(ctx.filesDir, "xray.log")
+
+        /** The log is emptied whenever it passes this, so a long session can't fill the storage. */
+        private const val MAX_LOG_BYTES = 1L shl 20
+        private const val LOG_CHECK_MS = 10 * 60 * 1000L
+
+        /** Empties the log; xray appends, so this is safe while connected. */
+        fun clearLog(ctx: Context) {
+            val f = logFile(ctx)
+            if (f.exists()) RandomAccessFile(f, "rw").use { it.setLength(0) }
+        }
+
+        /** Last [n] bytes of the log, read without loading the whole file. */
+        fun logTail(ctx: Context, n: Int = 8000): String {
+            val f = logFile(ctx)
+            if (!f.exists()) return ""
+            RandomAccessFile(f, "r").use { r ->
+                val len = minOf(r.length(), n.toLong()).toInt()
+                val buf = ByteArray(len)
+                r.seek(r.length() - len)
+                r.readFully(buf)
+                return String(buf, Charsets.UTF_8)
+            }
+        }
     }
 
     private var tun: ParcelFileDescriptor? = null
@@ -189,7 +213,7 @@ class KiteVpnService : VpnService() {
                 }
                 Kitecore.start(server, fd, log.absolutePath)
                 vpnMode = mode == "vpn"
-                main.post { watchNetwork() }
+                main.post { watchNetwork(); main.postDelayed(trimLog, LOG_CHECK_MS) }
                 publish(mapOf("state" to "running", "server" to name, "mode" to mode, "since" to System.currentTimeMillis()))
             } catch (e: Exception) {
                 recordStop("error: ${e.message ?: e}")
@@ -201,7 +225,19 @@ class KiteVpnService : VpnService() {
         }.also { it.start() }
     }
 
+    // xray keeps the log open in append mode, so emptying it in place is safe.
+    private val trimLog = object : Runnable {
+        override fun run() {
+            try {
+                val f = logFile(this@KiteVpnService)
+                if (f.length() > MAX_LOG_BYTES) RandomAccessFile(f, "rw").use { it.setLength(0) }
+            } catch (_: Exception) {}
+            main.postDelayed(this, LOG_CHECK_MS)
+        }
+    }
+
     private fun stopEngine() {
+        main.removeCallbacks(trimLog)
         try { Kitecore.stop() } catch (_: Exception) {}
         try { tun?.close() } catch (_: Exception) {}
         tun = null

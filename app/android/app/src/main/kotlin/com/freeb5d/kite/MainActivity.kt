@@ -136,10 +136,8 @@ class MainActivity : FlutterActivity() {
                     -1
                 }
             }
-            "log" -> background(result) {
-                val f = KiteVpnService.logFile(this)
-                if (!f.exists()) "" else f.readText().takeLast(8000)
-            }
+            "log" -> background(result) { KiteVpnService.logTail(this) }
+            "clearLog" -> background(result) { KiteVpnService.clearLog(this); null }
             "info" -> result.success(
                 mapOf(
                     "version" to packageManager.getPackageInfo(packageName, 0).versionName,
