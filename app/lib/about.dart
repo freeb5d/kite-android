@@ -97,6 +97,7 @@ class AboutPage extends StatelessWidget {
               link(Icons.new_releases_outlined, t('releases'), '$_repoUrl/releases'),
               link(Icons.bug_report_outlined, t('reportIssue'), '$_repoUrl/issues'),
               link(Icons.desktop_windows_outlined, t('desktopVersion'), _desktopUrl),
+              link(Icons.send_outlined, 'Telegram', 'https://t.me/KavehLabs'),
             ]),
             const SizedBox(height: 24),
             Text(t('licenseLine'), textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
