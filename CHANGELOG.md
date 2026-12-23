@@ -1,5 +1,13 @@
 # Changelog
 
+## 🐛 v0.18.2 — Steadier when the network drops
+
+- Connections left over when the network drops are closed at once instead of lingering, and
+  Kite reconnects cleanly when it comes back.
+- The number of open connections is capped, so a misbehaving app can't use up the memory.
+- SSH servers: a stuck handshake no longer blocks every other connection.
+- A Telegram community link in About.
+
 ## 🪵 v0.18.1 — Small logs
 
 - The log file is now emptied whenever it passes 1 MB, so a long session (a TV left on

@@ -141,6 +141,11 @@ class KiteVpnService : VpnService() {
                 }
                 if (changed) Thread { try { Kitecore.resetConnections() } catch (_: Exception) {} }.start()
             }
+
+            override fun onLost(network: Network) {
+                // Offline: free what the dead connections hold right away.
+                Thread { try { Kitecore.resetConnections() } catch (_: Exception) {} }.start()
+            }
         }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
