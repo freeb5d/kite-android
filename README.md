@@ -54,6 +54,9 @@ Kite checks GitHub for new versions on launch and can update itself in one tap.
   - **VPN** — every app goes through Kite, using Android's built-in VPN service (no root).
   - **Proxy only** — no VPN, just a local proxy other apps can use:
     HTTP `127.0.0.1:10809`, SOCKS5 `127.0.0.1:10808`.
+- **Open a country's sites without the VPN** — pick Iran, China and/or Russia in Settings. Their
+  site lists come from public GitHub projects and are updated daily.
+- **Per-app VPN** — send only some apps through Kite, or all except some.
 - **Share, rename, delete** any server; **ping all** servers to find the fastest.
 - **Connection test** — makes a real request through the tunnel and shows your exit IP,
   country and delay.
@@ -76,7 +79,7 @@ keyboard app, or use a remote/phone app that can type text.
 ## 🛡️ Kill switch
 
 Android has a kill switch built in, and it's more reliable than anything an app can do
-itself. In Kite, open **About → Always-on VPN**, then in Android's VPN settings:
+itself. In Kite, open **Settings → Always-on VPN**, then in Android's VPN settings:
 
 1. Tap the ⚙️ next to **Kite**.
 2. Turn on **Always-on VPN**.

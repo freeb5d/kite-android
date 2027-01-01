@@ -1,5 +1,18 @@
 # Changelog
 
+## 🌍 v0.19.0 — Open local sites without the VPN, and a Settings page
+
+- **Sites that open without the VPN** — choose Iran, China and/or Russia in Settings; sites
+  there then open directly and everything else keeps going through the VPN. The site lists are
+  downloaded from GitHub the first time (Settings shows the progress), updated daily while
+  connected, and can be updated by hand.
+- **A Settings page** — per-app VPN, always-on VPN, language, theme, the log and About moved
+  there, so the main page only has what you need to connect. If you're connected, Kite
+  reconnects on its own when a change needs it.
+- **Only critical errors are logged by default.** Turn off "Keep only critical logs" in
+  Settings to log everything, e.g. to troubleshoot a server.
+- Fixes connections over Hysteria2 and mKCP servers.
+
 ## 🐛 v0.18.2 — Steadier when the network drops
 
 - Connections left over when the network drops are closed at once instead of lingering, and

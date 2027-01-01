@@ -21,7 +21,10 @@ import android.os.ParcelFileDescriptor
 import androidx.core.app.NotificationCompat
 import java.io.File
 import java.io.RandomAccessFile
+import java.net.Inet4Address
 import kitecore.Kitecore
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Runs the connection as a foreground service. In "vpn" mode it creates the
@@ -60,6 +63,14 @@ class KiteVpnService : VpnService() {
             status = s
             main.post { listeners.toList().forEach { it(s) } }
         }
+
+        /** Where the site lists of the countries opened without the VPN are kept. */
+        fun geoDir(ctx: Context): String = File(ctx.filesDir, "geo").absolutePath
+
+        /** Countries ("ir", "cn", "ru") whose sites open without the VPN. */
+        fun directCountries(ctx: Context): List<String> =
+            (ctx.getSharedPreferences("kite_service", MODE_PRIVATE).getString("directCountries", "") ?: "")
+                .split(",").filter { it.isNotEmpty() }
 
         fun logFile(ctx: Context) = File(ctx.filesDir, "xray.log")
 
@@ -216,10 +227,11 @@ class KiteVpnService : VpnService() {
                     // still writes packets to (e.g. into the next log file).
                     fd = pfd.detachFd().toLong()
                 }
-                Kitecore.start(server, fd, log.absolutePath)
+                Kitecore.start(server, fd, log.absolutePath, connectionOptions())
                 vpnMode = mode == "vpn"
                 main.post { watchNetwork(); main.postDelayed(trimLog, LOG_CHECK_MS) }
                 publish(mapOf("state" to "running", "server" to name, "mode" to mode, "since" to System.currentTimeMillis()))
+                refreshGeo()
             } catch (e: Exception) {
                 recordStop("error: ${e.message ?: e}")
                 stopEngine()
@@ -230,6 +242,28 @@ class KiteVpnService : VpnService() {
         }.also { it.start() }
     }
 
+    private fun connectionOptions() = JSONObject()
+        .put("geoDir", geoDir(this))
+        .put("directCountries", JSONArray(directCountries(this)))
+        .put("localDNS", JSONArray(localDns()))
+        .put("logAll", prefs.getBoolean("logAll", false))
+        .toString()
+
+    /** The network's own IPv4 DNS servers; some sites only resolve there. */
+    private fun localDns(): List<String> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return emptyList()
+        return try {
+            val cm = getSystemService(ConnectivityManager::class.java)
+            cm?.getLinkProperties(cm.activeNetwork)?.dnsServers.orEmpty()
+                .filterIsInstance<Inet4Address>().mapNotNull { it.hostAddress }
+        } catch (_: Exception) { emptyList() }
+    }
+
+    /** Downloads site lists older than a day; used from the next connection. */
+    private fun refreshGeo() {
+        try { Kitecore.refreshGeo(geoDir(this), directCountries(this).joinToString(",")) } catch (_: Exception) {}
+    }
+
     // xray keeps the log open in append mode, so emptying it in place is safe.
     private val trimLog = object : Runnable {
         override fun run() {
@@ -237,6 +271,7 @@ class KiteVpnService : VpnService() {
                 val f = logFile(this@KiteVpnService)
                 if (f.length() > MAX_LOG_BYTES) RandomAccessFile(f, "rw").use { it.setLength(0) }
             } catch (_: Exception) {}
+            Thread { refreshGeo() }.start()
             main.postDelayed(this, LOG_CHECK_MS)
         }
     }

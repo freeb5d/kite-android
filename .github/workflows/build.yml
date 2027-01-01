@@ -43,6 +43,7 @@ jobs:
           go mod tidy
           go list -m github.com/freeb5d/kite
           mkdir -p ../app/android/app/libs
+          go test -ldflags=-checklinkname=0 -v .
           gomobile bind -v -target=android -androidapi 21 -ldflags="-s -w -checklinkname=0" -trimpath \
             -o ../app/android/app/libs/kitecore.aar .
 
@@ -70,6 +71,20 @@ jobs:
           for w in Regular Medium Bold; do
             curl -fsSL -o app/fonts/Vazirmatn-$w.ttf               https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/fonts/ttf/Vazirmatn-$w.ttf
           done
+
+      - name: Test the Settings page
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test --update-goldens
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: app/test/shots
+          if-no-files-found: ignore
 
       - name: Build universal APK
         working-directory: app

@@ -83,15 +83,6 @@ class AboutPage extends StatelessWidget {
               row(Icons.memory, t('engineLabel'), 'xray-core ${info['core'] ?? '—'}'),
               row(Icons.phone_android, t('device'), 'Android API ${info['sdk'] ?? '—'} · ${info['abi'] ?? '—'}'),
             ]),
-            section(t('killSwitch'), [
-              ListTile(
-                leading: Icon(Icons.shield_outlined, color: scheme.onSurfaceVariant),
-                title: Text(t('alwaysOnVpn')),
-                subtitle: Text(t('alwaysOnVpnHint')),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: Core.openAlwaysOnSettings,
-              ),
-            ]),
             section(t('links'), [
               link(Icons.code, t('repository'), _repoUrl),
               link(Icons.new_releases_outlined, t('releases'), '$_repoUrl/releases'),

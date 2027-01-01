@@ -30,6 +30,7 @@ import (
 	_ "github.com/xtls/xray-core/main/distro/all"
 
 	"github.com/freeb5d/kite/pkg/conntrack"
+	"github.com/freeb5d/kite/pkg/geo"
 	"github.com/freeb5d/kite/pkg/probe"
 	"github.com/freeb5d/kite/pkg/profile"
 	"github.com/freeb5d/kite/pkg/sshbridge"
@@ -161,7 +162,8 @@ var (
 
 // Start connects to server (JSON). tunFd is the VpnService tunnel file
 // descriptor, or -1 for proxy-only mode (local HTTP/SOCKS, no VPN).
-func Start(serverJSON string, tunFd int, logPath string) error {
+// optionsJSON is a startOptions.
+func Start(serverJSON string, tunFd int, logPath, optionsJSON string) error {
 	mu.Lock()
 	defer mu.Unlock()
 	if instance != nil {
@@ -189,17 +191,9 @@ func Start(serverJSON string, tunFd int, logPath string) error {
 		// xray-core's Android TUN inbound reads the fd from here.
 		os.Setenv("XRAY_TUN_FD", strconv.Itoa(tunFd))
 	}
-	opts := xrayconf.Options{
-		HTTPPort:  HTTPPort,
-		SOCKSPort: SOCKSPort,
-		TUN:       tunFd >= 0,
-		LogPath:   logPath,
-		// Not "debug": with QUIC blocked, video apps retry it several times
-		// a second and every attempt was logged -- tens of MB over hours of
-		// streaming, constantly written on devices (TVs) with little to spare.
-		LogLevel: "warning",
-		// Kite is excluded from its own VPN, so direct sockets bypass it.
-		DirectPrivate: true,
+	opts, err := buildOptions(optionsJSON, tunFd >= 0, logPath)
+	if err != nil {
+		return err
 	}
 	if s.Protocol == "ssh" {
 		// Kite is excluded from its own VPN, so the bridge reaches the SSH
@@ -235,6 +229,40 @@ func Start(serverJSON string, tunFd int, logPath string) error {
 		dnCount = counter(sm, "outbound>>>proxy>>>traffic>>>downlink")
 	}
 	return nil
+}
+
+// startOptions are the user's settings for a connection.
+type startOptions struct {
+	GeoDir          string   `json:"geoDir"`
+	DirectCountries []string `json:"directCountries"` // "ir", "cn", "ru"
+	LocalDNS        []string `json:"localDNS"`
+	LogAll          bool     `json:"logAll"`
+}
+
+func buildOptions(optionsJSON string, tun bool, logPath string) (xrayconf.Options, error) {
+	var o startOptions
+	if err := json.Unmarshal([]byte(optionsJSON), &o); err != nil {
+		return xrayconf.Options{}, fmt.Errorf("invalid connection options: %w", err)
+	}
+	geo.Use(o.GeoDir)
+	// Never "debug": with QUIC blocked, video apps retry it several times a
+	// second and every attempt was logged -- tens of MB over hours.
+	level := "error"
+	if o.LogAll {
+		level = "info"
+	}
+	return xrayconf.Options{
+		HTTPPort:        HTTPPort,
+		SOCKSPort:       SOCKSPort,
+		TUN:             tun,
+		LogPath:         logPath,
+		LogLevel:        level,
+		DirectCountries: o.DirectCountries,
+		GeoCountries:    geo.Ready(o.GeoDir, o.DirectCountries),
+		LocalDNS:        o.LocalDNS,
+		// Kite is excluded from its own VPN, so direct sockets bypass it.
+		DirectPrivate: true,
+	}, nil
 }
 
 // Stop disconnects. Safe to call when not connected.

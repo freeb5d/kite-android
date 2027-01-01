@@ -41,6 +41,24 @@ class Core {
   static Future<void> setSplit(String mode, List<String> apps) =>
       _ch.invokeMethod('setSplit', {'mode': mode, 'apps': apps});
 
+  /// Countries whose sites open without the VPN, whether everything is logged,
+  /// and when those countries' site lists were downloaded (ms, 0 = never).
+  static Future<({List<String> countries, bool logAll, int geoUpdated})> getSettings() async {
+    final m = Map<String, dynamic>.from(await _ch.invokeMethod<Map>('getSettings') ?? {});
+    return (
+      countries: List<String>.from(m['countries'] ?? const []),
+      logAll: m['logAll'] == true,
+      geoUpdated: (m['geoUpdated'] as num? ?? 0).toInt(),
+    );
+  }
+
+  /// Saves the countries, first downloading the site lists of new ones.
+  static Future<void> setCountries(List<String> countries) => _ch.invokeMethod('setCountries', countries);
+
+  static Future<void> updateGeo() => _ch.invokeMethod('updateGeo');
+
+  static Future<void> setLogAll(bool all) => _ch.invokeMethod('setLogAll', all);
+
   /// Why the last connection ended without the user asking ("ms|reason"), or
   /// null. Reading it clears it.
   static Future<String?> lastStop() => _ch.invokeMethod<String>('lastStop');

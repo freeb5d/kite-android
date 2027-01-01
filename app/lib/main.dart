@@ -7,12 +7,12 @@ import 'package:http/http.dart' as http;
 
 import 'about.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import 'apps_page.dart';
 import 'core.dart';
 import 'editor.dart';
 import 'i18n.dart';
 import 'lan_share.dart';
 import 'scan.dart';
+import 'settings_page.dart';
 import 'world_map.dart';
 import 'store.dart';
 
@@ -125,7 +125,6 @@ class _HomePageState extends State<HomePage> {
     for (final e in (jsonDecode(Store.getString('pings') ?? '{}') as Map).entries) '${e.key}': (e.value as num).toInt(),
   };
   bool sortByDelay = Store.getBool('sortByDelay');
-  bool syncOnStart = Store.getBool('syncOnStart', fallback: true);
   bool cancelPing = false;
   bool pinging = false;
   String pingMode = Store.getString('pingMode') ?? 'tcp';
@@ -402,7 +401,7 @@ class _HomePageState extends State<HomePage> {
       final at = int.tryParse(e['subUpdatedAt'] ?? '') ?? 0;
       // On startup every subscription refreshes (unless turned off);
       // otherwise only those whose provider-set interval has passed.
-      if (syncOnStart || (hours > 0 && now - at > hours * 3600)) {
+      if (Store.getBool('syncOnStart', fallback: true) || (hours > 0 && now - at > hours * 3600)) {
         try {
           await _importSubscription(g.url, g.id, keepName: g.name);
         } catch (_) {}
@@ -706,10 +705,6 @@ class _HomePageState extends State<HomePage> {
               setState(() => sortByDelay = !sortByDelay);
               Store.setBool('sortByDelay', sortByDelay);
             }
-            if (v == 'syncOnStart') {
-              setState(() => syncOnStart = !syncOnStart);
-              Store.setBool('syncOnStart', syncOnStart);
-            }
             if (v == 'removeFailed') _removeFailed();
             if (v == 'clear') {
               setState(pings.clear);
@@ -718,7 +713,6 @@ class _HomePageState extends State<HomePage> {
           },
           itemBuilder: (_) => [
             CheckedPopupMenuItem(value: 'sort', checked: sortByDelay, child: Text(t('sortByDelay'))),
-            CheckedPopupMenuItem(value: 'syncOnStart', checked: syncOnStart, child: Text(t('syncOnStart'))),
             PopupMenuItem(
               value: 'removeFailed',
               enabled: !pinging && servers.any((s) => pings['${s['id']}'] == -1),
@@ -740,6 +734,10 @@ class _HomePageState extends State<HomePage> {
     final changed = id != selectedId;
     _select(id);
     if (!changed || !running || busy) return;
+    await _reconnect(s);
+  }
+
+  Future<void> _reconnect(Server s) async {
     setState(() {
       error = '';
       testResult = null;
@@ -753,6 +751,33 @@ class _HomePageState extends State<HomePage> {
         error = _err(e);
       });
     }
+  }
+
+  /// Opens Settings; if something that shapes the connection changed there,
+  /// reconnects so it takes effect.
+  Future<void> _openSettings() async {
+    Future<String> snapshot() async {
+      final s = await Core.getSettings();
+      final split = await Core.getSplit();
+      // The app list only matters when a mode uses it.
+      return jsonEncode([s.countries, s.logAll, split.mode, if (split.mode != 'all') split.apps]);
+    }
+
+    final before = await snapshot();
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => SettingsPage(
+        lang: widget.lang,
+        dark: widget.dark,
+        onLang: widget.onLang,
+        onTheme: widget.onTheme,
+        onShowLog: _showLog,
+        onShowAbout: _showAbout,
+      ),
+    ));
+    final changed = await snapshot() != before;
+    final s = selected;
+    if (mounted && changed && running && !busy && s != null) await _reconnect(s);
   }
 
   static String _duration(int ms) {
@@ -1028,23 +1053,6 @@ class _HomePageState extends State<HomePage> {
     ));
   }
 
-  Future<void> _pickLanguage() async {
-    final l = await showDialog<String>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text(t('language')),
-        children: [
-          for (final (code, label) in languages)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, code),
-              child: Text(label, style: TextStyle(fontWeight: code == widget.lang ? FontWeight.bold : null)),
-            ),
-        ],
-      ),
-    );
-    if (l != null) widget.onLang(l);
-  }
-
   // ---------- UI ----------
 
   @override
@@ -1059,19 +1067,7 @@ class _HomePageState extends State<HomePage> {
             IconButton(tooltip: t('importClipboard'), icon: const Icon(Icons.content_paste), onPressed: _importClipboard),
             if (info['isTv'] == true)
               IconButton(tooltip: t('receiveFromPhone'), icon: const Icon(Icons.qr_code_2), onPressed: _receiveFromPhone),
-            IconButton(
-              tooltip: t('perAppVpn'),
-              icon: const Icon(Icons.apps),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppsPage(t: t))),
-            ),
-            IconButton(tooltip: t('showLog'), icon: const Icon(Icons.terminal), onPressed: _showLog),
-            IconButton(tooltip: t('language'), icon: const Icon(Icons.translate), onPressed: _pickLanguage),
-            IconButton(
-              tooltip: widget.dark ? t('switchToLight') : t('switchToDark'),
-              icon: Icon(widget.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
-              onPressed: () => widget.onTheme(!widget.dark),
-            ),
-            IconButton(tooltip: t('about'), icon: const Icon(Icons.info_outline), onPressed: _showAbout),
+            IconButton(tooltip: t('settings'), icon: const Icon(Icons.settings_outlined), onPressed: _openSettings),
           ],
         ),
         body: wide
@@ -1365,7 +1361,7 @@ class _HomePageState extends State<HomePage> {
                   boxShadow: const [BoxShadow(blurRadius: 8, color: Colors.black26)],
                 ),
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${_flag(country)}  ${r['countryName'] ?? country}',
+                  Text('${flagEmoji(country)}  ${r['countryName'] ?? country}',
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 4),
                   Text(t('yourIp'), style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)),
@@ -1405,11 +1401,5 @@ class _HomePageState extends State<HomePage> {
       i++;
     }
     return '${v < 10 && i > 0 ? v.toStringAsFixed(1) : v.round()}${units[i]}';
-  }
-
-  /// Regional-indicator flag emoji for a two-letter country code.
-  String _flag(String cc) {
-    if (cc.length != 2) return '';
-    return String.fromCharCodes(cc.toUpperCase().codeUnits.map((c) => 0x1F1E6 + c - 65));
   }
 }

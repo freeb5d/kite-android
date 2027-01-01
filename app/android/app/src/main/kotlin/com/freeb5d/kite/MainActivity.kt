@@ -174,6 +174,36 @@ class MainActivity : FlutterActivity() {
                     .apply()
                 result.success(null)
             }
+            "getSettings" -> background(result) {
+                val countries = KiteVpnService.directCountries(this)
+                mapOf(
+                    "countries" to countries,
+                    "logAll" to getSharedPreferences("kite_service", MODE_PRIVATE).getBoolean("logAll", false),
+                    "geoUpdated" to Kitecore.geoUpdated(KiteVpnService.geoDir(this), countries.joinToString(",")),
+                )
+            }
+            "setCountries" -> {
+                @Suppress("UNCHECKED_CAST")
+                val countries = call.arguments as List<String>
+                background(result) {
+                    // Choosing a country for the first time downloads its lists.
+                    val dir = KiteVpnService.geoDir(this)
+                    val missing = countries.filter { Kitecore.geoUpdated(dir, it) == 0L }
+                    if (missing.isNotEmpty()) Kitecore.updateGeo(dir, missing.joinToString(","))
+                    getSharedPreferences("kite_service", MODE_PRIVATE).edit()
+                        .putString("directCountries", countries.joinToString(",")).apply()
+                    null
+                }
+            }
+            "updateGeo" -> background(result) {
+                Kitecore.updateGeo(KiteVpnService.geoDir(this), KiteVpnService.directCountries(this).joinToString(","))
+                null
+            }
+            "setLogAll" -> {
+                getSharedPreferences("kite_service", MODE_PRIVATE).edit()
+                    .putBoolean("logAll", call.arguments as Boolean).apply()
+                result.success(null)
+            }
             "openVpnSettings" -> {
                 openSettings(Settings.ACTION_VPN_SETTINGS)
                 result.success(null)
